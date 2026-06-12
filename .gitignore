@@ -1,0 +1,42 @@
+# dependencies
+node_modules/
+.pnpm-store/
+
+# builds
+dist/
+build/
+.turbo/
+
+# env
+.env
+.env.*
+!.env.example
+
+# logs
+*.log
+npm-debug.log*
+pnpm-debug.log*
+
+# local database runtime files
+data/*.sqlite
+data/*.sqlite-shm
+data/*.sqlite-wal
+data/*.jsonl
+data/backups/
+*.tsbuildinfo
+
+# generated outputs
+apps/*/dist/
+project-prep/scripts/__pycache__/
+
+# local backups
+项目备份/
+*.zip
+
+# editor
+.vscode/
+.idea/
+
+# OS
+Thumbs.db
+Desktop.ini

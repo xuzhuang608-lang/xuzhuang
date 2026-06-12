@@ -1,0 +1,223 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+enum AdminStatus {
+  ACTIVE
+  DISABLED
+}
+
+enum ProductSpecStatus {
+  ACTIVE
+  DISABLED
+}
+
+enum PhoneStatus {
+  AVAILABLE
+  LOCKED
+  WAITING_CODE
+  IN_USE
+  SHORT_COOLDOWN
+  COOLDOWN
+  NEEDS_CHECK
+  ABNORMAL
+  DISABLED
+}
+
+enum PickupOrderStatus {
+  CREATED
+  PHONE_ASSIGNED
+  WAITING_CODE
+  IN_USE
+  EXPIRED
+  MANUAL_REQUIRED
+  CLOSED
+  BLACKLISTED
+}
+
+enum SmsCodeStatus {
+  RECEIVED
+  MATCHED
+  SHOWN
+  EXPIRED
+  UNMATCHED
+  IGNORED
+}
+
+enum AccessAction {
+  VALIDATE_ORDER
+  GET_PHONE
+  GET_CODE
+  VIEW_STATUS
+  ADMIN_ACTION
+}
+
+enum AccessResult {
+  SUCCESS
+  FAILED
+  LIMITED
+  MANUAL_REQUIRED
+}
+
+model AdminUser {
+  id           Int         @id @default(autoincrement())
+  username     String      @unique
+  passwordHash String      @map("password_hash")
+  status       AdminStatus @default(ACTIVE)
+  lastLoginAt  DateTime?   @map("last_login_at")
+  createdAt    DateTime    @default(now()) @map("created_at")
+  updatedAt    DateTime    @updatedAt @map("updated_at")
+
+  operations AdminOperationLog[]
+
+  @@map("admin_user")
+}
+
+model ProductSpec {
+  id                    Int               @id @default(autoincrement())
+  code                  String            @unique
+  name                  String
+  durationMinutes       Int               @map("duration_minutes")
+  shortCooldownMinutes  Int               @default(10) @map("short_cooldown_minutes")
+  normalCooldownMinutes Int               @default(30) @map("normal_cooldown_minutes")
+  maxPhoneRetry         Int               @default(3) @map("max_phone_retry")
+  status                ProductSpecStatus @default(ACTIVE)
+  createdAt             DateTime          @default(now()) @map("created_at")
+  updatedAt             DateTime          @updatedAt @map("updated_at")
+
+  orders PickupOrder[]
+
+  @@map("product_spec")
+}
+
+model MemberPhone {
+  id             Int         @id @default(autoincrement())
+  phoneCipher    String      @map("phone_cipher")
+  phoneHash      String      @unique @map("phone_hash")
+  phoneMasked    String      @map("phone_masked")
+  memberExpireAt DateTime    @map("member_expire_at")
+  status         PhoneStatus @default(AVAILABLE)
+  currentOrderNo String?     @map("current_order_no")
+  cooldownUntil  DateTime?   @map("cooldown_until")
+  remark         String?
+  createdAt      DateTime    @default(now()) @map("created_at")
+  updatedAt      DateTime    @updatedAt @map("updated_at")
+
+  orders     PickupOrder[]
+  smsCodes   SmsCodeRecord[]
+  statusLogs PhoneStatusLog[]
+
+  @@index([status])
+  @@index([memberExpireAt])
+  @@index([currentOrderNo])
+  @@map("member_phone")
+}
+
+model PickupOrder {
+  id              Int               @id @default(autoincrement())
+  orderNo         String            @unique @map("order_no")
+  specId          Int               @map("spec_id")
+  status          PickupOrderStatus @default(CREATED)
+  phoneId         Int?              @map("phone_id")
+  phoneRetryCount Int               @default(0) @map("phone_retry_count")
+  codeSuccessAt   DateTime?         @map("code_success_at")
+  useExpireAt     DateTime?         @map("use_expire_at")
+  manualFlag      Boolean           @default(false) @map("manual_flag")
+  blacklistedFlag Boolean           @default(false) @map("blacklisted_flag")
+  lastIpHash      String?           @map("last_ip_hash")
+  lastDeviceHash  String?           @map("last_device_hash")
+  createdAt       DateTime          @default(now()) @map("created_at")
+  updatedAt       DateTime          @updatedAt @map("updated_at")
+
+  spec       ProductSpec       @relation(fields: [specId], references: [id])
+  phone      MemberPhone?      @relation(fields: [phoneId], references: [id])
+  smsCodes   SmsCodeRecord[]
+  accessLogs PickupAccessLog[]
+  phoneLogs  PhoneStatusLog[]
+
+  @@index([status])
+  @@index([phoneId])
+  @@map("pickup_order")
+}
+
+model SmsCodeRecord {
+  id          Int           @id @default(autoincrement())
+  phoneId     Int           @map("phone_id")
+  orderId     Int?          @map("order_id")
+  codeHash    String        @map("code_hash")
+  codeCipher  String        @map("code_cipher")
+  codeMasked  String        @map("code_masked")
+  contentHash String?       @map("content_hash")
+  receivedAt  DateTime      @map("received_at")
+  shownAt     DateTime?     @map("shown_at")
+  expireAt    DateTime?     @map("expire_at")
+  status      SmsCodeStatus @default(RECEIVED)
+  source      String?
+  createdAt   DateTime      @default(now()) @map("created_at")
+
+  phone MemberPhone  @relation(fields: [phoneId], references: [id])
+  order PickupOrder? @relation(fields: [orderId], references: [id])
+
+  @@index([phoneId, status])
+  @@index([orderId])
+  @@index([receivedAt])
+  @@map("sms_code_record")
+}
+
+model PickupAccessLog {
+  id         Int          @id @default(autoincrement())
+  orderNo    String?      @map("order_no")
+  orderId    Int?         @map("order_id")
+  ipHash     String?      @map("ip_hash")
+  deviceHash String?      @map("device_hash")
+  action     AccessAction
+  result     AccessResult
+  message    String?
+  createdAt  DateTime     @default(now()) @map("created_at")
+
+  order PickupOrder? @relation(fields: [orderId], references: [id])
+
+  @@index([orderNo])
+  @@index([ipHash, createdAt])
+  @@index([deviceHash, createdAt])
+  @@map("pickup_access_log")
+}
+
+model PhoneStatusLog {
+  id         Int          @id @default(autoincrement())
+  phoneId    Int          @map("phone_id")
+  orderId    Int?         @map("order_id")
+  fromStatus PhoneStatus? @map("from_status")
+  toStatus   PhoneStatus  @map("to_status")
+  reason     String?
+  operator   String?
+  createdAt  DateTime     @default(now()) @map("created_at")
+
+  phone MemberPhone  @relation(fields: [phoneId], references: [id])
+  order PickupOrder? @relation(fields: [orderId], references: [id])
+
+  @@index([phoneId, createdAt])
+  @@index([orderId])
+  @@map("phone_status_log")
+}
+
+model AdminOperationLog {
+  id         Int      @id @default(autoincrement())
+  adminId    Int?     @map("admin_id")
+  targetType String   @map("target_type")
+  targetId   String?  @map("target_id")
+  action     String
+  reason     String?
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  admin AdminUser? @relation(fields: [adminId], references: [id])
+
+  @@index([adminId])
+  @@index([targetType, targetId])
+  @@map("admin_operation_log")
+}

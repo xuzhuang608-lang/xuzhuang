@@ -1,0 +1,42 @@
+{
+  "name": "xianyu-auto-delivery",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Xianyu self-service delivery MVP for phone and SMS code handoff.",
+  "type": "module",
+  "scripts": {
+    "dev": "corepack pnpm --parallel --filter @xianyu/web --filter @xianyu/api dev",
+    "dev:web": "corepack pnpm --filter @xianyu/web dev",
+    "dev:api": "corepack pnpm --filter @xianyu/api dev",
+    "local:start": "powershell -ExecutionPolicy Bypass -File ./project-prep/scripts/start-local.ps1",
+    "local:stop": "powershell -ExecutionPolicy Bypass -File ./project-prep/scripts/stop-local.ps1",
+    "local:status": "powershell -ExecutionPolicy Bypass -File ./project-prep/scripts/status-local.ps1",
+    "build": "corepack pnpm -r build",
+    "typecheck": "corepack pnpm -r typecheck",
+    "lint": "corepack pnpm -r lint",
+    "verify": "corepack pnpm check:env && corepack pnpm typecheck && corepack pnpm build",
+    "db:generate": "prisma generate",
+    "db:push": "prisma db push",
+    "db:seed": "node prisma/seed.mjs",
+    "db:backup": "powershell -ExecutionPolicy Bypass -File ./project-prep/scripts/backup-sqlite.ps1",
+    "db:studio": "prisma studio",
+    "check:env": "powershell -ExecutionPolicy Bypass -File ./project-prep/scripts/check-env.ps1",
+    "check:prod": "powershell -ExecutionPolicy Bypass -File ./project-prep/scripts/check-prod-readiness.ps1"
+  },
+  "keywords": [
+    "xianyu",
+    "delivery",
+    "sms-code",
+    "mvp"
+  ],
+  "author": "",
+  "license": "UNLICENSED",
+  "packageManager": "pnpm@11.5.2",
+  "devDependencies": {
+    "prisma": "6.19.3",
+    "typescript": "^5.9.2"
+  },
+  "dependencies": {
+    "@prisma/client": "6.19.3"
+  }
+}
